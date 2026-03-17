@@ -1,0 +1,73 @@
+# ============================================
+# CI/CD Pipeline - Wedding Invitation
+# Deploys to GitHub Pages on every push to main
+# ============================================
+
+name: Deploy Wedding Invitation
+
+# TRIGGER: Runs on push to main branch
+on:
+  push:
+    branches: ["main"]
+
+  # Allows you to run this workflow manually from GitHub Actions tab
+  workflow_dispatch:
+
+# PERMISSIONS: Grant the workflow permission to deploy to Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# CONCURRENCY: Only one deployment at a time, cancel in-progress ones
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  # ---- JOB 1: Build & Validate ----
+  build:
+    name: Build & Validate
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1: Check out the code from the repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Validate HTML files exist
+      - name: Validate project files
+        run: |
+          echo "Checking required files..."
+          for file in index.html styles.css script.js; do
+            if [ -f "$file" ]; then
+              echo "  Found: $file ($(wc -c < "$file") bytes)"
+            else
+              echo "  MISSING: $file"
+              exit 1
+            fi
+          done
+          echo "All files validated!"
+
+      # Step 3: Setup GitHub Pages
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      # Step 4: Upload the entire project as a Pages artifact
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # Upload the root directory (all HTML/CSS/JS files)
+          path: "."
+
+  # ---- JOB 2: Deploy to GitHub Pages ----
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build          # Waits for build job to succeed
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
